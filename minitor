@@ -152,6 +152,37 @@ ensure_db() {
   fi
 }
 
+# Pick the port the dev/prod server binds to. This host runs `portman`
+# (~/.local/bin/portman) to reserve ports so services don't collide — every
+# port in the 3000 range is already claimed by another project, so Next's
+# default 3000-with-auto-increment would silently squat on a reserved port.
+# Reuse minitor's existing reservation if there is one, otherwise request and
+# reserve a free port. When portman isn't installed (any other host), this is
+# a no-op and Next falls back to its usual 3000 default.
+MINITOR_PORT=""
+pick_port() {
+  command -v portman >/dev/null 2>&1 || return 0
+  MINITOR_PORT=$(portman list --json 2>/dev/null | node -e '
+    let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{
+      const m=d.match(/\[[\s\S]*\]/); if(!m) return;
+      try{ const r=JSON.parse(m[0]).find(p=>/^minitor/i.test(p.projectName||""));
+        if(r) process.stdout.write(String(r.number)); }catch{}
+    })')
+  if [ -z "$MINITOR_PORT" ]; then
+    MINITOR_PORT=$(portman request 1 -n minitor \
+        -d "Minitor dev server (personal fork)" -t minitor,nextjs,dev --json 2>/dev/null | node -e '
+      let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{
+        const m=d.match(/\{[\s\S]*\}/); if(!m) return;
+        try{ const p=JSON.parse(m[0]).ports?.[0];
+          if(p) process.stdout.write(String(p.number)); }catch{}
+      })')
+  fi
+  if [ -n "$MINITOR_PORT" ]; then
+    export PORT="$MINITOR_PORT"   # Next reads PORT for both dev and start
+    ok "Using portman-reserved port $MINITOR_PORT"
+  fi
+}
+
 # ---- subcommands ----------------------------------------------------------
 cmd_dev() {
   require_node
@@ -159,7 +190,8 @@ cmd_dev() {
   ensure_deps
   ensure_env
   ensure_db
-  print_url_banner "http://localhost:3000"
+  pick_port
+  print_url_banner "http://localhost:${MINITOR_PORT:-3000}"
   exec_dev
 }
 
@@ -188,6 +220,7 @@ cmd_start() {
   ensure_deps
   ensure_env
   ensure_db
+  pick_port
   step "Starting production server"
   case "$PKG" in
     pnpm) exec pnpm start ;;
