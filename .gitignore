@@ -43,3 +43,21 @@ next-env.d.ts
 
 # local PGlite database (default when DATABASE_URL is unset)
 /.minitor/
+
+# personal / OS / editor artifacts — per ~/ai/directives/gitignore.md
+# (.DS_Store above already covers it; repeated here as **/ for completeness)
+**/resume.sh
+**/resume.txt
+**/.DS_Store
+**/.claude
+**/.claude/settings.local.json
+**/.codex
+**/.trash/
+**/.obsidian/workspace.json
+**/.obsidian/graph.json
+**/.obsidian/plugins/*/data.json
+**/*.swp
+**/Thumbs.db
+**/*.pyc
+**/*.pyo
+**/__pycache__/
