@@ -79,16 +79,20 @@ try {
         if (msg.includes("already exists")) {
           console.log("already exists");
         } else {
+          // NOTE: do NOT `break` out of these `for...of` loops. On Node 24 +
+          // PGlite 0.4.x, a `break` inside the migration loop triggers an
+          // iterator-close path that deadlocks the WASM exec queue, silently
+          // aborting migration after the first file. Throwing unwinds cleanly.
           console.log("FAILED");
-          console.error(msg);
-          process.exitCode = 1;
-          break;
+          throw new Error(msg);
         }
       }
     }
-    if (process.exitCode) break;
   }
-  if (!process.exitCode) console.log("\nDone.");
+  console.log("\nDone.");
+} catch (err) {
+  console.error(err instanceof Error ? err.message : String(err));
+  process.exitCode = 1;
 } finally {
   await cleanup();
 }
